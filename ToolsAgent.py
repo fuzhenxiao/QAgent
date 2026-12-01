@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from tools import load_function_from_script
 from LLM import LLM_model
 from T_Advisor import T_Advisor          
@@ -9,27 +11,49 @@ import time
 
 
 class _UniversalCheckWrapper:
-    def __init__(self, check_fn):
+    def __init__(self, check_fn=None):
         self._check = check_fn
 
     def test(self, qasm, qubit_num):
-        return self._check(qasm, qubit_num)
+        if self._check is not None:
+            try:
+                return self._check(qasm, qubit_num)
+            except ImportError:
+                pass
+        try:
+            from stitcher import parse_qasm3, verify_stitched_circuit
+
+            circuit = parse_qasm3(qasm)
+            if circuit.num_qubits <= 0 or circuit.num_qubits < qubit_num:
+                return False, 0.0, f'Expected at least {qubit_num} qubits and a nonempty circuit; got {circuit.num_qubits}'
+            verification = verify_stitched_circuit(circuit, qasm)
+            if not verification['passed']:
+                return False, 0.0, verification.get('error') or 'Native circuit verification failed'
+            return True, 1.0, 'passed all tests'
+        except Exception as exc:
+            return False, 0.0, f'{type(exc).__name__}: {exc}'
+
+    def __call__(self, qasm, qubit_num):
+        return self.test(qasm, qubit_num)
 
 class Tools_Agent(object):
 
-    def __init__(self, llm_choice = '', llm_key = '', reflection_round = 3,temp=None, candidate_num= 3, show = False):
+    def __init__(self, llm_choice = '', llm_key = '', reflection_round = 3,temp=None, candidate_num= 3, show = False, provider='nebius', base_url=None, llm=None):
         self.reflection_round = max(0, int(reflection_round))
         self.candidate_num = max(1, int(candidate_num))
         self.show = show
 
-        self.LLM = LLM_model(llm_choice, llm_key, temp=temp)
+        self.LLM = llm if llm is not None else LLM_model(llm_choice, llm_key, temp=temp, provider=provider, base_url=base_url)
         self.advisor = T_Advisor(self.LLM)   
         self.coder = T_Coder(self.LLM)      
         self.reviewer = T_Reviewer(self.LLM) 
 
     def _load_qasm_tester(self, algo):
         test_script_path = f'./kernels/{algo}/universal_test.py'
-        check_fn = load_function_from_script(test_script_path, 'universal_check') 
+        try:
+            check_fn = load_function_from_script(test_script_path, 'universal_check')
+        except ImportError:
+            check_fn = None
         return _UniversalCheckWrapper(check_fn)
 
     def _make_record_line(self, cand_idx, trial_idx, success, reason):
@@ -73,7 +97,7 @@ class Tools_Agent(object):
         if self.show:
             print(f'plan/tools extracted for {algo} q = {qubit_num}')
 
-        # Generate candidates
+
         candidates = []
         for i in range(self.candidate_num):
             try:
@@ -88,23 +112,23 @@ class Tools_Agent(object):
         if self.show:
             print(f'{len(candidates)} candidates generated.')
 
-        # Reflection loop
+
         for ci, code in enumerate(candidates, start=1):
             self.reviewer.history = []
             current_code = code
-            #if self.show:
-                #print(f'current code is\n{current_code}')
+
+
             for ti in range(1, self.reflection_round + 1):
                 if self.show:
                     print(f'candidate {ci}, reflection round {ti} — testing...')
                 try:
-                    # T_Reviewer requires (pythoncode, algo, qubit_num)
+
                     success, message_or_reflection, report = self.reviewer.generate_reflection(
                         current_code, algo=algo, qubit_num=qubit_num
                     )
 
                     if self.show:
-                        #print(current_code,'\n')
+
                         print(f'test result is {report}')
                 except Exception as e:
                     if self.show:
@@ -121,7 +145,7 @@ class Tools_Agent(object):
                         print('success!')
                     return qasm_text, record, finally_success
 
-                # Failed — use reflection to regenerate
+
                 record.append(self._make_record_line(ci, ti, False, report))
                 try:
                     current_code = self.coder.regenerate_code(
@@ -137,7 +161,7 @@ class Tools_Agent(object):
                     record.append(self._make_record_line(ci, ti + 1, False, f"regeneration error: {e}"))
                     continue
 
-        # Exhausted
+
         final_code = current_code if current_code else None
         if self.show:
             print('failed!')
@@ -150,7 +174,7 @@ class Tools_Agent(object):
         self.reviewer.history = []
         self.reviewer.qasm_tester = qasm_tester
 
-        # Advisor
+
         try:
             tools_description, plan, _ = self.advisor.conclude_coding_info(algo=algo)
         except Exception as e:
@@ -164,7 +188,7 @@ class Tools_Agent(object):
             return None, record, False
 
 
-        ok, _, report = self.reviewer.generate_reflection(code, algo=algo, qubit_num=qubit_num)
+        ok, message_or_reflection, report = self.reviewer.generate_reflection(code, algo=algo, qubit_num=qubit_num)
         if ok:
             record.append(self._make_record_line(1, 1, True, "passed all tests"))
             return message_or_reflection, record, True
@@ -185,7 +209,7 @@ class Tools_Agent(object):
         self.reviewer.history = []
         self.reviewer.qasm_tester = qasm_tester
 
-        # Advisor
+
         try:
             tools_description, plan, _ = self.advisor.conclude_coding_info(algo=algo)
             plan = 'NO AVAILABLE PLAN'
@@ -195,7 +219,7 @@ class Tools_Agent(object):
             record.append(self._make_record_line(0, 0, False, f"advisor failed: {e}"))
             tools_description, plan = "", ""
 
-        # Generate candidates
+
         candidates = []
         for i in range(self.candidate_num):
             try:
@@ -206,7 +230,7 @@ class Tools_Agent(object):
                 record.append(self._make_record_line(i + 1, 1, False, f"generation error: {e}"))
                 candidates.append("")
 
-        # Reflection loop
+
         for ci, code in enumerate(candidates, start=1):
             self.reviewer.history = []
             current_code = code
@@ -244,7 +268,7 @@ class Tools_Agent(object):
         return final_code, record, finally_success
 
 
-# =============================for testing only========================
+
 def run_tests(algos, qubitrange, avg=3, logfile='./log_tools.txt', logfiledetail='./log_tools_detail.txt',
               llm_choice='', llm_key=''):
     def classify_error(err_msg: str) -> str:

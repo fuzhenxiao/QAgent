@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from tools import *
 from LLM import LLM_model
 
@@ -21,7 +23,7 @@ class Calibrator:
         **the hint of how to determine variable name: 
 
         the frequency of qubit-0 = q0_freq
-        qubit-8's frequency = q9_freq
+        qubit-8's frequency = q8_freq
         readout frequency of 5th qubit = ro5_freq
         the readout frequency of qubit-3 = ro3_freq
 
@@ -53,7 +55,7 @@ class Calibrator:
           {
             "variable_name": "q9_freq",
             "value": 5.22e9
-          },
+          }
         ]
         """
         prompt=f"""the user's requirement is:

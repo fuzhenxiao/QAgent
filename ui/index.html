@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QAgent</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+<label>Provider<input id="provider" list="providers" autocomplete="off" value="openai"></label>
+<datalist id="providers"><option value="openai"><option value="nebius"><option value="nscale"><option value="huggingface"><option value="openrouter"><option value="ollama"></datalist>
+<label class="model-field">Model<input id="model" type="text" placeholder="google/gemini-4-neon" autocomplete="off"></label>
+<label>API Key<input id="api-key" type="password" autocomplete="new-password"></label>
+<button id="test" type="button">Test</button>
+<span class="connection" role="status" aria-label="LLM untested">LLM<span id="llm-status" class="status-dot"></span></span>
+</header>
+<main class="layout">
+<aside class="sidebar">
+<label>Backend<select id="backend"><option>nisq_5q_linear</option><option>nisq_7q_heavy_hex</option><option>nisq_27q_falcon</option><option>generic_5q</option><option>generic_7q</option></select></label>
+<label>Opt Level<select id="opt-level"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>
+<label class="check"><input id="reuse-qubits" type="checkbox" checked>Reuse Qubits</label>
+<label>Max Readout Error<input id="max-readout-error" type="number" min="0" max="1" step="any"></label>
+<label>Constraint<select id="constraint"><option value="">None</option><option>examples/constraint_demo_q0.json</option><option>benchmarks/nisq_drift_constraint.json</option></select></label>
+</aside>
+<section class="workspace">
+<nav class="tabs" role="tablist" aria-label="Workspace">
+<button id="tab-run" role="tab" aria-selected="true" aria-controls="panel-run" data-tab="run">Run</button>
+<button id="tab-qasm" role="tab" aria-selected="false" aria-controls="panel-qasm" tabindex="-1" data-tab="qasm">QASM</button>
+<button id="tab-dag" role="tab" aria-selected="false" aria-controls="panel-dag" tabindex="-1" data-tab="dag">DAG</button>
+</nav>
+<section id="panel-run" class="panel" role="tabpanel" aria-labelledby="tab-run">
+<form id="run-form">
+<textarea id="request" aria-label="Request" placeholder="Prepare a 3-qubit GHZ state, apply a 3-qubit permutation, then run a 3-qubit QFT."></textarea>
+<div class="run-controls">
+<label class="check"><input id="stitch" type="checkbox" checked>Stitch</label>
+<label class="check"><input id="compile" type="checkbox" checked>Hardware Compile</label>
+<button id="run" type="submit">Run</button>
+<span id="run-error" class="error" role="alert" hidden>Run failed</span>
+</div>
+</form>
+</section>
+<section id="panel-qasm" class="panel" role="tabpanel" aria-labelledby="tab-qasm" hidden>
+<div class="qasm-controls">
+<div class="toggle" role="group" aria-label="QASM source"><button id="stitched" class="secondary" aria-pressed="true">Stitched</button><button id="compiled" class="secondary" aria-pressed="false">Compiled</button></div>
+<div class="actions"><button id="copy" disabled>Copy</button><button id="download" disabled>Download</button></div>
+</div>
+<pre id="qasm" tabindex="0" aria-label="Stitched QASM"><code id="qasm-code"></code></pre>
+</section>
+<section id="panel-dag" class="panel" role="tabpanel" aria-labelledby="tab-dag" hidden>
+<div class="svg-frame"><svg id="dag" role="img" aria-label="DAG" viewBox="0 0 800 220"></svg></div>
+<div class="editor">
+<div class="editor-row">
+<label>Algo<select id="algo"></select></label>
+<label>Qubits<select id="qubits"><option>2</option><option selected>3</option><option>4</option></select></label>
+<button id="add-node">Add Node</button>
+<label>Node<select id="node"></select></label>
+<button id="remove-node" class="secondary">Remove Node</button>
+</div>
+<div class="editor-row">
+<label>Source<select id="source"></select></label>
+<label>Target<select id="target"></select></label>
+<label>Transfer<select id="transfer"><option value="quantum">quantum</option><option value="classical">classical</option></select></label>
+<button id="add-edge">Add Edge</button>
+</div>
+<div class="editor-row">
+<label class="edge-field">Edge<select id="edge"></select></label>
+<button id="remove-edge" class="secondary">Remove Edge</button>
+<button id="run-dag">Run DAG</button>
+<span id="dag-error" class="error" role="alert" hidden>Run failed</span>
+</div>
+</div>
+<div class="svg-frame"><svg id="counts" role="img" aria-label="Simulation counts" viewBox="0 0 800 250"></svg></div>
+</section>
+</section>
+</main>
+</body>
+</html>

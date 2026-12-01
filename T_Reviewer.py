@@ -1,25 +1,16 @@
+from __future__ import annotations
 
-from tools import *
-import ast
-import io
+
+from sandbox import run_python_in_sandbox
 import os
-import sys
-import types
 import traceback
-import importlib.util
-from contextlib import redirect_stdout
-import threading
-import time
-class TimeoutException(Exception):
-    pass
-
-def timeout_handler(signum, frame):
-    raise TimeoutException("Execution time exceeded")
 
 
 # The reviewer within Tools-Augmented Coding Agent
 class T_Reviewer(object):
-    def __init__(self, llm, max_history=10):
+    def __init__(self, llm, max_history=10, sandbox_timeout: float = 30.0, sandbox_memory_mb: int = 512):
+        self.sandbox_timeout = sandbox_timeout
+        self.sandbox_memory_mb = sandbox_memory_mb
         self.llm = llm
         self.qasm_tester = None 
         self.max_history = max_history
@@ -27,31 +18,14 @@ class T_Reviewer(object):
         self.history = [] 
 
 
-    def _load_kernel_tools(self, algo):
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        rel_path = os.path.join(base_dir, "kernels", "kernel_tools", f"{algo}_tools.py")
-        if not os.path.exists(rel_path):
-            raise FileNotFoundError(f"Kernel tools not found at: {rel_path}")
-        mod_name = f"_kernel_tools_{algo}"
-        spec = importlib.util.spec_from_file_location(mod_name, rel_path)
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Unable to load spec for: {rel_path}")
-        module = importlib.util.module_from_spec(spec)
-        module.__package__ = None
-        sys.modules[mod_name] = module
-        spec.loader.exec_module(module)
-        return module
-
-    def _prepare_exec_env(self, tools_module):
-        env = {
-            "__name__": "__main__", 
-            "__file__": getattr(tools_module, "__file__", None),
-        }
-
-        for k in dir(tools_module):
-            if not k.startswith("_"):
-                env[k] = getattr(tools_module, k)
-        return env
+    def _kernel_tools_path(self, algo):
+        if not isinstance(algo, str) or not algo.isidentifier():
+            raise ValueError(f"Invalid kernel name: {algo!r}")
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "kernels", "kernel_tools", f"{algo}_tools.py")
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"Kernel tools not found: {algo}")
+        return path
 
     def _summarize_exception(self, err):
         etype = type(err).__name__
@@ -99,78 +73,41 @@ class T_Reviewer(object):
 
     def generate_reflection(self, pythoncode, algo, qubit_num):
         try:
-            tools_module = self._load_kernel_tools(algo)
-        except Exception as e:
-            reflection = self._summarize_exception(e)
-            report = f"Failed to load kernel tools for '{algo}'."
-            record = {
-                "algo": algo,
-                "qubit_num": qubit_num,
-                "pythoncode": pythoncode,
-                "success": False,
-                "qasm": None,
-                "report": report,
-                "reflection": reflection,
-                "stage": "load_kernel_tools",
-            }
-            self.history.append(record)
+            tools_path = self._kernel_tools_path(algo)
+        except (ValueError, OSError) as exc:
+            stage = "load_kernel_tools"
+            reflection = str(exc)
+            report = "Failed to locate kernel tools."
+        else:
+            result = run_python_in_sandbox(
+                pythoncode, tools_path=tools_path,
+                timeout_seconds=self.sandbox_timeout, memory_limit_mb=self.sandbox_memory_mb,
+            )
+            if result.success:
+                stage = None
+            elif result.blocked_reason:
+                stage = "sandbox_blocked"
+            elif result.timed_out:
+                stage = "timeout"
+            elif result.error_message.startswith("load_kernel_tools:"):
+                stage = "load_kernel_tools"
+            elif result.error_type == "SyntaxError":
+                stage = "syntax_check"
+            else:
+                stage = "execute"
+            reflection = f"{result.error_type}: {result.error_message}"
+            report = f"Sandbox {stage}: {result.error_message}"
+            if result.stderr:
+                report += "\n" + result.stderr
+        if stage is not None:
+            self.history.append({
+                "algo": algo, "qubit_num": qubit_num, "pythoncode": pythoncode,
+                "success": False, "qasm": None, "report": report,
+                "reflection": reflection, "stage": stage,
+            })
             self._trim_history()
             return False, reflection, report
-
-        # 1) Syntax check
-        try:
-            ast.parse(pythoncode)
-        except Exception as e:
-            reflection = self._summarize_exception(e)
-            report = "Syntax check failed."
-            record = {
-                "algo": algo,
-                "qubit_num": qubit_num,
-                "pythoncode": pythoncode,
-                "success": False,
-                "qasm": None,
-                "report": report,
-                "reflection": reflection,
-                "stage": "syntax_check",
-            }
-            self.history.append(record)
-            self._trim_history()
-            return False, reflection, report
-
-        # 2) Execute the code and capture stdout
-        exec_env = self._prepare_exec_env(tools_module)
-        stdout_buf = io.StringIO()
-        timer=threading.Timer(60,timeout_handler)
-        timer.start()
-        try:
-            with redirect_stdout(stdout_buf):
-                exec(pythoncode, exec_env, exec_env)
-        except Exception as e:
-            reflection = self._summarize_exception(e)
-            captured = stdout_buf.getvalue()
-            # it is possible that nothing got printed
-            captured_hint = f"Captured error:{e}, instead of implementing the tools, calling existing tools directly is recommended."
-            if not captured.strip():
-                captured_hint += " And there is no output captured from the script."
-            report = f"Execution error. {captured_hint}"
-            record = {
-                "algo": algo,
-                "qubit_num": qubit_num,
-                "pythoncode": pythoncode,
-                "success": False,
-                "qasm": None,
-                "report": report,
-                "reflection": reflection,
-                "stage": "execute",
-            }
-            self.history.append(record)
-            self._trim_history()
-            return False, reflection, report
-        finally:
-            timer.cancel()
-
-
-        output = stdout_buf.getvalue().strip()
+        output = result.stdout.strip()
 
         # 3) Validate QASM output presence
         if not output:

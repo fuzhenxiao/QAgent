@@ -1,18 +1,22 @@
+from __future__ import annotations
+
 
 import importlib.util
 import os
 
 # =============================================google search==============================================
-import requests
-from bs4 import BeautifulSoup
 
 class SearchEngine:
     def __init__(self):
+        import requests
+
         self.session = requests.Session()
         self.api_key = "YOUR KEY"
         self.cse_id = "YOURKEY"  # Replace with your Google Custom Search Engine ID
         
     def search(self, keywords='quantum, algorithm, circuit', num_results=5):
+        import requests
+        from bs4 import BeautifulSoup
 
         search_url = "https://www.googleapis.com/customsearch/v1"
         params = {
@@ -45,10 +49,7 @@ class SearchEngine:
 
 #===================================================RAG=====================================================
 import os
-import faiss
-import numpy as np
 import json
-from sentence_transformers import SentenceTransformer
 from typing import List, Tuple
 
 class RAG:
@@ -59,7 +60,9 @@ class RAG:
         :param index_file: FAISS 索引存储文件
         :param meta_file: 存储文件路径列表的 JSON
         """
-        self.root_folder = root_folder
+        from sentence_transformers import SentenceTransformer
+
+        self.root_folder = os.fspath(root_folder)
         self.index_file = index_file
         self.meta_file = meta_file
         self.model = SentenceTransformer("all-MiniLM-L6-v2")  # 轻量级嵌入模型
@@ -78,38 +81,39 @@ class RAG:
         """
         遍历文件目录，提取路径和内容，构建嵌入索引
         """
-        print("Building new FAISS index...")
-        for dirpath, _, filenames in os.walk(self.root_folder):
-            for file in filenames:
-                full_path = os.path.join(dirpath, file)
-                self.files.append(full_path)
+        import faiss
+        import numpy as np
 
-                # 组合元数据：文件路径 + 文件名
-                text = f"{full_path.replace(self.root_folder, '')} {file}"
-                
+        self.files = []
+        embeddings = []
+        for dirpath, dirnames, filenames in os.walk(self.root_folder):
+            dirnames[:] = sorted(d for d in dirnames if d not in {"__pycache__", ".git"})
+            for filename in sorted(filenames):
+                if filename == ".DS_Store" or filename.endswith(".pyc"):
+                    continue
+                full_path = os.path.join(dirpath, filename)
                 try:
-                    with open(full_path, "r", encoding="utf-8") as f:
-                        text += " " + f.read()[:300]
-
-                except Exception:
-                    print(f'unable to process{full_path}')
-                    pass  
-
-                # 计算嵌入
-                embedding = self.model.encode(text, convert_to_numpy=True)
-                self.file_embeddings.append(embedding)
-                print(f'successfully processed find_all{full_path}')
-
-        # 创建 faiss 索引
-        self.file_embeddings = np.array(self.file_embeddings, dtype=np.float32)
-        self.index = faiss.IndexFlatL2(self.file_embeddings.shape[1])
-        self.index.add(self.file_embeddings)
-        print("Index built successfully.")
+                    with open(full_path, "r", encoding="utf-8") as handle:
+                        content = handle.read()
+                    if any(ord(char) < 32 and char not in "\t\n\r\f" for char in content):
+                        continue
+                except (OSError, UnicodeError):
+                    continue
+                text = f"{os.path.relpath(full_path, self.root_folder)} {filename} {content[:300]}"
+                embeddings.append(self.model.encode(text, convert_to_numpy=True))
+                self.files.append(full_path)
+        dimension = len(embeddings[0]) if embeddings else self.model.get_sentence_embedding_dimension()
+        self.file_embeddings = np.asarray(embeddings, dtype=np.float32).reshape(-1, dimension)
+        self.index = faiss.IndexFlatL2(dimension)
+        if embeddings:
+            self.index.add(self.file_embeddings)
 
     def save_index(self):
         """
         保存 FAISS 索引和文件元数据
         """
+        import faiss
+
         print("Saving index and metadata...")
         faiss.write_index(self.index, self.index_file)  # 保存 FAISS 索引
         with open(self.meta_file, "w") as f:
@@ -120,6 +124,8 @@ class RAG:
         """
         加载已保存的 FAISS 索引和文件元数据
         """
+        import faiss
+
         print("Loading existing index...")
         self.index = faiss.read_index(self.index_file)  # 读取 FAISS 索引
         with open(self.meta_file, "r") as f:
@@ -133,6 +139,9 @@ class RAG:
         :param top_k: 返回的文件数
         :return: (文件路径, 相似度) 的列表
         """
+        if not self.files or top_k <= 0:
+            return []
+        top_k = min(top_k, len(self.files))
         query_embedding = self.model.encode(query, convert_to_numpy=True).reshape(1, -1)
         distances, indices = self.index.search(query_embedding, top_k)
 

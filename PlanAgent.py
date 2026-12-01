@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import json
 import re
@@ -11,7 +13,6 @@ from GuidedAgent import Guided_Agent
 from CalibrateAgent import Calibrate_Agent
 
 
-# ---------- utils ----------
 def _safe_read(path: str) -> str:
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -34,7 +35,6 @@ class Plan_Agent:
     ):
         self.llm = llm
         self.rag = rag
-        # default strategy
         self.strategy = strategy or {
             "guided":  ["bv", "dj", "grover", "qrng", "ghz", "cluster", "w_state", "qft", "or"],
             "tools":   ["adder", "pe", "permutation"]
@@ -54,6 +54,7 @@ Strict output requirements:
       - name: algorithm name (e.g.,"bv", "grover", "dj", "adder", "pe", "permutation", "qrng", "qft", "w_state", "ghz", "cluster", "or")
       - logical_parameter: the minimal number of logical qubits in core logic (used for actual execution)
       - resource_parameter: the total qubit usage of the algorithm (reported at the end)
+      - params: optional object of algorithm-specific values, e.g., {"shift": 1} or {"marked_state": "101"}
   - "edges": list of edge objects:
       - source: source node id
       - target: target node id
@@ -104,14 +105,12 @@ Your Output:
         user_prompt = f'User Request: "{question}"\n'
         raw = self.llm.generate(user_prompt, system_prompt, max_tokens=10240)
         raw = remove_json_comments(raw)
-        #print(raw)
 
         try:
             start = raw.find("{")
             end = raw.rfind("}") + 1
             return json.loads(raw[start:end]) if start != -1 and end > 0 else {"calibration": "No calibration needed.", "nodes": [], "edges": []}
         except Exception as e:
-            #print('error:',traceback.format_exc())
             return {"calibration": "No calibration needed.", "nodes": [], "edges": []}
 
     def _collect_related_schemas(self, graph):
@@ -135,7 +134,7 @@ Enrich the following computational graph.
 Do:
 1) For each node, ensure the chosen parameters are MINIMAL and reasonable.
 2) Add "parameter_reason" to each node, concisely explaining the chosen logical/resource parameters.
-3) Remove any non-qubit-related parameters if present (keep only logical/resource parameters).
+3) Preserve optional node "params": {{}} for algorithm-specific values, e.g., {{"shift": 1}} or {{"marked_state": "101"}}, alongside logical/resource parameters and all existing keys.
 4) For each edge, refine "description" and explicitly mention transfer/encoding (e.g., "direct state transfer", "amplitude encoding", "parameter passing", or others).
 5) For each edge, add "in_qubit_number" and "out_qubit_number" (strings are fine).
 6) Normalize algorithm names to standard ones if needed.
@@ -176,7 +175,6 @@ Example Output:
   ]
 }}
 
-# Algorithm schemas appendix (for guidance):
 {schema_appendix if schema_appendix else "[No schemas found for the referenced algorithms]"}
 """
         payload = json.dumps(graph, indent=2)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from tools import *
 import time
 from G_Advisor import G_Advisor
@@ -5,6 +7,7 @@ from G_Coder import G_Coder
 from G_Reviewer import G_Reviewer
 
 from LLM import LLM_model
+from ToolsAgent import _UniversalCheckWrapper
 import traceback
 import importlib.util
 import os
@@ -12,11 +15,11 @@ import random
 
 
 class Guided_Agent(object):
-    def __init__(self, llm_choice='', llm_key='', reflection_round=3, temp=None, candidate_num=3,show=False):
+    def __init__(self, llm_choice='', llm_key='', reflection_round=3, temp=None, candidate_num=3,show=False, provider='nebius', base_url=None, llm=None):
         self.reflection_round = max(0, int(reflection_round))
         self.candidate_num = max(1, int(candidate_num))
         self.show=show
-        self.LLM = LLM_model(llm_choice, llm_key, temp=temp)
+        self.LLM = llm if llm is not None else LLM_model(llm_choice, llm_key, temp=temp, provider=provider, base_url=base_url)
         self.coder = G_Coder(self.LLM)
         self.advisor = G_Advisor(self.LLM)
         self.reviewer = G_Reviewer(self.LLM)
@@ -24,7 +27,11 @@ class Guided_Agent(object):
     def _load_tester(self, algo):
 
         test_script_path = f'./kernels/{algo}/universal_test.py'
-        return load_function_from_script(test_script_path, 'universal_check')
+        try:
+            check_fn = load_function_from_script(test_script_path, 'universal_check')
+        except ImportError:
+            check_fn = None
+        return _UniversalCheckWrapper(check_fn)
 
     def _make_record_line(self, cand_idx, trial_idx, success, reason):
         stat = "success" if success else "failed"
@@ -50,7 +57,7 @@ class Guided_Agent(object):
         if self.show:
             print(f'tester loaded for {algo}')
 
-        # Advisor: examples + analysis
+
         try:
             examples, analysis, _ = self.advisor.conclude_coding_info(algo=algo, shots=shots)
         except Exception as e:
@@ -61,7 +68,7 @@ class Guided_Agent(object):
 
         if self.show:
             print(f'examples extracted for {algo} q = {qubit_num}')
-        # Generate multiple candidate codes
+
         candidates = []
         for i in range(self.candidate_num):
             try:
@@ -102,8 +109,8 @@ class Guided_Agent(object):
 
                 record.append(self._make_record_line(ci, ti, False, report))
                 try:
-                    # if self.show:
-                    #     print(f'try to rewrite based on reflection: \n{message_or_reflection}\n')
+
+
                     current_code = self.coder.regenerate_code(
                         algo=algo,
                         qubit_num=qubit_num,
@@ -238,7 +245,7 @@ class Guided_Agent(object):
 
 
 
-#======================the following part is for testing only====================
+
 import time
 import os
 
@@ -255,17 +262,17 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
         else:
             return "semantic"
 
-    # Helper: write + flush + fsync for immediate persistence
+
     def _write_and_sync(fh, text):
         fh.write(text)
         fh.flush()
         try:
             os.fsync(fh.fileno())
         except Exception:
-            # On some FS, fsync may not be available; flushing is still helpful
+
             pass
 
-    # Truncate logs at start so we start fresh
+
     try:
         open(logfiledetail, "w", encoding="utf-8").close()
         open(logfile, "w", encoding="utf-8").close()
@@ -274,7 +281,7 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
 
     da = Guided_Agent(llm_choice=llm_choice, llm_key=llm_key, show=True)
 
-    # Keep files open for the duration; write immediately after each line/summary
+
     with open(logfiledetail, "a", encoding="utf-8") as f_detail, open(logfile, "a", encoding="utf-8") as f_sum:
         for algo in algos:
             syntax_passes = 0
@@ -282,7 +289,7 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
             total_attempts = 0
             per_attempt_times = []
 
-            # token accumulators for this algo's block
+
             algo_prompt_tokens = 0
             algo_completion_tokens = 0
             algo_total_tokens = 0
@@ -296,7 +303,7 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
 
                     total_attempts += 1
 
-                    # snapshot usage before attempt
+
                     da.snapshot_usage()
 
                     t0 = time.perf_counter()
@@ -305,7 +312,7 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
                     per_attempt_times.append(elapsed)
                     print(f'time used: {elapsed:.2f}s')
 
-                    # collect usage delta for this attempt
+
                     u = da.usage_since_snapshot()
                     algo_prompt_tokens += u["prompt"]
                     algo_completion_tokens += u["completion"]
@@ -317,7 +324,7 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
                     if classify_error(last_line) != "syntax":
                         syntax_passes += 1
 
-                    # --- Immediate detailed log writes ---
+
                     _write_and_sync(f_detail, f"algo: {algo}, qubitnum: {qubitnum}\nreport detail:\n")
                     for one_record in record:
                         _write_and_sync(f_detail, f"{one_record}\n")
@@ -326,7 +333,7 @@ def run_tests(algos, qubitrange, avg=3, logfile='./log_1.txt', logfiledetail='./
 
                     print(f'Token used: {u["total"]}\n')
 
-            # Aggregate metrics for this algo
+
             denom = len(qubitrange) * max(1, int(avg))
             syntax_rate = 100.0 * (syntax_passes / float(denom)) if denom else 0.0
             final_rate = 100.0 * (final_successes / float(denom)) if denom else 0.0
@@ -428,7 +435,7 @@ def run_tests_write_after_finish(algos, qubitrange, avg=3, logfile='./log_1.txt'
         print(summary)
         summaries.append(summary + "\n")
 
-    # Write logs
+
     try:
         with open(logfiledetail, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
@@ -487,7 +494,7 @@ def run_tests_OLD(algos, qubitrange, avg=3, logfile='./log_1.txt',logfiledetail=
         print(summary)
         summaries.append(summary + "\n")
 
-    # Write logfile
+
     try:
         with open(logfiledetail, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))

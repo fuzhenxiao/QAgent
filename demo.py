@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 # demo.py
 import os
 import json
@@ -5,13 +7,7 @@ from datetime import datetime
 
 from Orchestrator import Orchestrator
 
-#========LLM configs========
-
-LLM_CHOICE = 'Qwen/Qwen3-Coder-30B-A3B-Instruct'
-LLM_KEY = 'Your Own Key'
-# by default the llm provider is Nebius.
-# Nscale and openai are also available
-# can be further extended in LLM.py 
+from config import load_config
 
 #========assignment strategy========
 #========    optional       ========
@@ -33,14 +29,15 @@ demo_request = (
 
 def main():
 
-    orch = Orchestrator(LLM_CHOICE, LLM_KEY, strategy=strategy)
+    config = load_config()
+    orch = Orchestrator(config=config, strategy=strategy)
     payload = orch.run(demo_request)
 
     # prepare some files to store the final results
-    os.makedirs("reports", exist_ok=True)
+    os.makedirs(config.output_dir, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    md_path = os.path.join("reports", f"report_{ts}.md")
-    json_path = os.path.join("reports", f"report_{ts}.json")
+    md_path = os.path.join(config.output_dir, f"report_{ts}.md")
+    json_path = os.path.join(config.output_dir, f"report_{ts}.json")
 
     # write human-readable report
     final_report = payload.get("final_report", "# Report\n(No report generated)")

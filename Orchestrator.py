@@ -1,5 +1,7 @@
-# Orchestrator.py
+from __future__ import annotations
+
 import os
+import inspect
 import json
 import re
 from typing import Dict, List, Tuple, Optional
@@ -14,20 +16,46 @@ from PlanAgent import Plan_Agent
 
 
 class Orchestrator:
-    def __init__(self, llm_choice,llm_key,strategy= None):
-        self.llm = LLM_model(llm_choice, llm_key)
-        self.rag = RAG(root_folder="./kernels")
-        self.tools = Tools_Agent(llm_choice, llm_key)
-        self.guided = Guided_Agent(llm_choice, llm_key)
-        self.calibrator = Calibrate_Agent(llm_choice, llm_key)
+    def __init__(self, llm_choice=None, llm_key=None, strategy=None,
+                 provider=None, base_url=None, config=None):
+        from config import QAgentConfig
+
+        settings = config if config is not None else QAgentConfig(llm_provider="nebius")
+        llm_choice = settings.llm_model if llm_choice is None else llm_choice
+        llm_key = settings.llm_api_key if llm_key is None else llm_key
+        provider = settings.llm_provider if provider is None else provider
+        base_url = settings.llm_base_url if base_url is None else base_url
+        self.config = settings
+        options = dict(provider=provider, base_url=base_url, temp=settings.temperature)
+        self.llm = LLM_model(llm_choice, llm_key, **options)
+        try:
+            self.rag = RAG(root_folder=os.path.join(os.path.dirname(__file__), "kernels"))
+        except ImportError:
+            self.rag = None
+        self.tools = Tools_Agent(llm_choice, llm_key, **options)
+        self.tools.reviewer.sandbox_timeout = settings.sandbox_timeout
+        self.tools.reviewer.sandbox_memory_mb = settings.sandbox_memory_mb
+        self.guided = Guided_Agent(llm_choice, llm_key, **options)
+        self.calibrator = Calibrate_Agent(llm_choice, llm_key, **options)
         self.planner = Plan_Agent(self.llm, self.rag, strategy=strategy)
 
     @staticmethod
-    def _call_solver(agent, algo, qubits):
+    def _call_solver(agent, algo, qubits, params=None):
         for name in ("solve_standard", "solve", "__call__"):
             m = getattr(agent, name, None)
             if callable(m):
-                return m(algo=algo, qubit_num=qubits)
+                arguments = dict(algo=algo, qubit_num=qubits)
+                try:
+                    signature = inspect.signature(m)
+                except (TypeError, ValueError):
+                    signature = None
+                if signature is not None:
+                    parameter = signature.parameters.get("params")
+                    if (parameter is not None and parameter.kind in (
+                            inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)) or any(
+                            item.kind == inspect.Parameter.VAR_KEYWORD for item in signature.parameters.values()):
+                        arguments["params"] = params
+                return m(**arguments)
         print(f"Agent {agent.__class__.__name__} has no callable solver")
 
     @staticmethod
@@ -41,10 +69,10 @@ class Orchestrator:
     def _fmt_bool(b):
         return "Success" if b else "Failed"
 
-    def _build_final_report(self,user_request,enriched_plan,results,resource_summary,calibration = None):
+    def _build_final_report(self,user_request,enriched_plan,results,resource_summary,calibration = None, stitched=None, hardware=None):
         node_success = all(v.get("success") for v in results.values()) if results else True
         calib_success = (calibration.get("success") if calibration else True)
-        overall_success = bool(node_success and calib_success)
+        overall_success = bool(node_success and calib_success and (stitched is None or stitched.get("success")) and (hardware is None or hardware.get("success")))
 
 
         node_lines = []
@@ -115,10 +143,48 @@ class Orchestrator:
             *(qasm_blocks or ["(no artifacts)"]),
         ]
 
+        if stitched is not None:
+            verification = stitched.get("verification", {})
+            report.extend([
+                "",
+                "## Naive vs Stitched Qubits (Saved)",
+                f"{stitched.get('naive_total_qubits', 0)} vs {stitched.get('stitched_total_qubits', 0)} ({stitched.get('qubits_saved', 0)} saved)",
+                "",
+                "## Stitched End-to-End OpenQASM 3.0",
+                f"```qasm\n{stitched.get('stitched_qasm', '').strip()}\n```",
+                "",
+                "## End-to-End Verification",
+                f"- Status: {self._fmt_bool(verification.get('passed'))}",
+                f"- Round-trip: {self._fmt_bool(verification.get('roundtrip_ok'))}",
+                f"- Simulation: {verification.get('simulation_mode') or 'unavailable'}",
+                f"- Depth: {verification.get('depth', 0)}; gates: {verification.get('gate_count', 0)}",
+                f"- Top counts: {json.dumps(verification.get('top_counts', {}))}",
+            ])
+            if stitched.get("error"):
+                report.append(f"- Error: {stitched['error']}")
+
+        if hardware is not None:
+            metrics = hardware.get('metrics', {})
+            before = hardware.get('before_calibration', {}).get('estimated_fidelity')
+            after = hardware.get('after_calibration', {}).get('estimated_fidelity')
+            report.extend([
+                '',
+                '## Hardware Compilation & Calibration',
+                f"- Status: {self._fmt_bool(hardware.get('success'))}",
+                f"- Backend: {hardware.get('backend_name')}",
+                f"- Depth: {metrics.get('logical_depth')} → {metrics.get('transpiled_depth')}",
+                f"- 2Q gates: {metrics.get('two_qubit_gates')}",
+                f"- Active physical qubits: {hardware.get('active_physical_qubits', [])}",
+                f"- Before fidelity: {before}; after fidelity: {after}",
+                f"- Fidelity gain: {hardware.get('fidelity_gain')}",
+            ])
+            if hardware.get('error'):
+                report.append(f"- Error: {hardware['error']}")
+
         return "\n".join([line for line in report if line is not None])
 
 
-    def run(self, user_request):
+    def run(self, user_request, stitch=True, reuse_qubits=True, backend_name=None, constraint_file=None, optimization_level=2, max_readout_error=None):
 
 
         print('generating plan')
@@ -149,7 +215,7 @@ class Orchestrator:
             agent = self.guided if route == "guided" else self.tools
 
             try:
-                code, report, ok = self._call_solver(agent, algo=algo, qubits=lp)
+                code, report, ok = self._call_solver(agent, algo=algo, qubits=lp, params=n.get("params"))
             except Exception as e:
                 code, report, ok = "", f"Execution error: {e}", False
 
@@ -168,12 +234,30 @@ class Orchestrator:
             "resource_summary": {"total_resource_qubits": total_resource}
         }
 
+        if stitch and results and all(self._is_qasm(result.get("code")) for result in results.values()):
+            from stitcher import stitch_workflow
+
+            stitched = stitch_workflow(enriched, results, reuse_qubits=reuse_qubits)
+            payload["stitched"] = {key: value for key, value in vars(stitched).items() if key != "circuit"}
+
+        if backend_name and payload.get('stitched', {}).get('success'):
+            from dataclasses import asdict
+            from hardware import compile_and_evaluate
+
+            payload['hardware'] = asdict(compile_and_evaluate(
+                payload['stitched']['stitched_qasm'], backend_name=backend_name,
+                constraint_file=constraint_file, optimization_level=optimization_level,
+                max_readout_error=max_readout_error,
+            ))
+
         payload["final_report"] = self._build_final_report(
             user_request=user_request,
             enriched_plan=enriched,
             results=results,
             resource_summary=payload["resource_summary"],
-            calibration=calib_payload
+            calibration=calib_payload,
+            stitched=payload.get("stitched"),
+            hardware=payload.get("hardware")
         )
 
         return payload

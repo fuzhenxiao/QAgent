@@ -1,0 +1,58 @@
+{
+  "qubits": [
+    {
+      "id": 0,
+      "logical_label": "q0",
+      "drive_port": "d0",
+      "resonance_freq_hz": 5040000000.0,
+      "readout_error": 0.018,
+      "t1_us": 125.0,
+      "t2_us": 95.0
+    },
+    {
+      "id": 1,
+      "logical_label": "q1",
+      "drive_port": "d1",
+      "resonance_freq_hz": 5100000000.0,
+      "readout_error": 0.023,
+      "t1_us": 129.0,
+      "t2_us": 100.0
+    },
+    {
+      "id": 2,
+      "logical_label": "q2",
+      "drive_port": "d2",
+      "resonance_freq_hz": 5160000000.0,
+      "readout_error": 0.027999999999999997,
+      "t1_us": 133.0,
+      "t2_us": 105.0
+    },
+    {
+      "id": 3,
+      "logical_label": "q3",
+      "drive_port": "d3",
+      "resonance_freq_hz": 5220000000.0,
+      "readout_error": 0.033,
+      "t1_us": 137.0,
+      "t2_us": 110.0
+    },
+    {
+      "id": 4,
+      "logical_label": "q4",
+      "drive_port": "d4",
+      "resonance_freq_hz": 5280000000.0,
+      "readout_error": 0.038,
+      "t1_us": 141.0,
+      "t2_us": 115.0
+    }
+  ],
+  "metadata": {
+    "drift_hz": {
+      "q0": 180000.0,
+      "q1": 220000.0,
+      "q2": 270000.0,
+      "q3": 310000.0,
+      "q4": 350000.0
+    }
+  }
+}

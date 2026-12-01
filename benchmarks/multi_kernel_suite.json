@@ -1,0 +1,600 @@
+{
+  "version": "0.4",
+  "description": "15 offline workflows with 2\u20134 kernels and 2\u20134 stitched qubits",
+  "fixture_note": "qft_n2 is absent from kernels; benchmarks/qasm/qft_n2.qasm supplies the 2-qubit version without modifying kernels. All paths are relative to this suite.",
+  "tasks": [
+    {
+      "id": "t01_ghz3_perm3",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "ghz",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n3.qasm",
+          "resource_parameter": 3
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t02_w3_qft3",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "w_state",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/w_state/qasm_circuit/w_state_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n2",
+          "name": "qft",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n3.qasm",
+          "resource_parameter": 3
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t03_cluster4_perm4",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "cluster",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/cluster/qasm_circuit/cluster_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n4.qasm",
+          "resource_parameter": 4
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t04_qrng2_ghz2_classical",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "qrng",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/qrng/qasm_circuit/qrng_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n2",
+          "name": "ghz",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n2.qasm",
+          "resource_parameter": 2
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "classical"
+        }
+      ]
+    },
+    {
+      "id": "t05_qrng2_or3_classical",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "qrng",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/qrng/qasm_circuit/qrng_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n2",
+          "name": "or",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/or/qasm_circuit/or_n3.qasm",
+          "resource_parameter": 4
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "classical"
+        }
+      ]
+    },
+    {
+      "id": "t06_ghz3_perm3_qft3",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "ghz",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n3",
+          "name": "qft",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n3.qasm",
+          "resource_parameter": 3
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t07_cluster3_perm3_w3",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "cluster",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/cluster/qasm_circuit/cluster_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n3",
+          "name": "w_state",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/w_state/qasm_circuit/w_state_n3.qasm",
+          "resource_parameter": 3
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t08_w4_perm4_qft4",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "w_state",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/w_state/qasm_circuit/w_state_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n3",
+          "name": "qft",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n4.qasm",
+          "resource_parameter": 4
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t09_qrng3_perm3_qft3_hybrid",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "qrng",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/qrng/qasm_circuit/qrng_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n3",
+          "name": "qft",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n3.qasm",
+          "resource_parameter": 3
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "classical"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t10_ghz2_cluster2_fanin_perm4",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "ghz",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n2",
+          "name": "cluster",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/cluster/qasm_circuit/cluster_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n3",
+          "name": "permutation",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n4.qasm",
+          "resource_parameter": 4
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n3",
+          "transfer_mode": "quantum",
+          "source_qubits": [
+            0,
+            1
+          ],
+          "target_qubits": [
+            0,
+            1
+          ]
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum",
+          "source_qubits": [
+            0,
+            1
+          ],
+          "target_qubits": [
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t11_qrng2_ghz2_qft2_calibrated",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "qrng",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/qrng/qasm_circuit/qrng_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n2",
+          "name": "ghz",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n3",
+          "name": "qft",
+          "logical_parameter": 2,
+          "qasm_file": "../benchmarks/qasm/qft_n2.qasm",
+          "resource_parameter": 2
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "classical"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        }
+      ],
+      "constraint_file": "nisq_drift_constraint.json"
+    },
+    {
+      "id": "t12_ghz3_perm3_qft3_perm3",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "ghz",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n3",
+          "name": "qft",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n3.qasm",
+          "resource_parameter": 3
+        },
+        {
+          "id": "n4",
+          "name": "permutation",
+          "logical_parameter": 3,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n3.qasm",
+          "resource_parameter": 3
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n3",
+          "target": "n4",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t13_cluster4_perm4_qft4_perm4",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "cluster",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/cluster/qasm_circuit/cluster_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n2",
+          "name": "permutation",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n3",
+          "name": "qft",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n4",
+          "name": "permutation",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n4.qasm",
+          "resource_parameter": 4
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n3",
+          "target": "n4",
+          "transfer_mode": "quantum"
+        }
+      ],
+      "constraint_file": "nisq_drift_constraint.json"
+    },
+    {
+      "id": "t14_qrng2_ghz2_perm2_qft2_hybrid",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "qrng",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/qrng/qasm_circuit/qrng_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n2",
+          "name": "ghz",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n3",
+          "name": "permutation",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n4",
+          "name": "qft",
+          "logical_parameter": 2,
+          "qasm_file": "../benchmarks/qasm/qft_n2.qasm",
+          "resource_parameter": 2
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n2",
+          "transfer_mode": "classical"
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum"
+        },
+        {
+          "source": "n3",
+          "target": "n4",
+          "transfer_mode": "quantum"
+        }
+      ]
+    },
+    {
+      "id": "t15_dual_branch_diamond_4q",
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "ghz",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/ghz/qasm_circuit/ghz_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n2",
+          "name": "w_state",
+          "logical_parameter": 2,
+          "qasm_file": "../kernels/w_state/qasm_circuit/w_state_n2.qasm",
+          "resource_parameter": 2
+        },
+        {
+          "id": "n3",
+          "name": "permutation",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/permutation/qasm_circuit/permutation_n4.qasm",
+          "resource_parameter": 4
+        },
+        {
+          "id": "n4",
+          "name": "qft",
+          "logical_parameter": 4,
+          "qasm_file": "../kernels/qft/qasm_circuit/qft_n4.qasm",
+          "resource_parameter": 4
+        }
+      ],
+      "edges": [
+        {
+          "source": "n1",
+          "target": "n3",
+          "transfer_mode": "quantum",
+          "source_qubits": [
+            0,
+            1
+          ],
+          "target_qubits": [
+            0,
+            1
+          ]
+        },
+        {
+          "source": "n2",
+          "target": "n3",
+          "transfer_mode": "quantum",
+          "source_qubits": [
+            0,
+            1
+          ],
+          "target_qubits": [
+            2,
+            3
+          ]
+        },
+        {
+          "source": "n3",
+          "target": "n4",
+          "transfer_mode": "quantum"
+        }
+      ],
+      "constraint_file": "nisq_drift_constraint.json"
+    }
+  ]
+}

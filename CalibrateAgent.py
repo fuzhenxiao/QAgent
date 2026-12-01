@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from tools import *
 from LLM import LLM_model
 import traceback
@@ -5,26 +7,36 @@ import importlib.util
 import os
 import random
 import json
+import math
+import re
 from pathlib import Path
+from typing import Optional
 from Calibrator import Calibrator
 
 def batch_calibrate(json_str, filename="./backend_27q.inc"):
 
+    if not isinstance(json_str, str):
+        raise ValueError("Calibration payload must be a JSON string.")
+    text = json_str.strip()
+    fence = re.fullmatch(r"```(?:json)?\s*\n?(.*?)\s*```", text, flags=re.DOTALL | re.IGNORECASE)
+    if fence:
+        text = fence.group(1)
     try:
-        updates = json.loads(json_str)   
-    except json.JSONDecodeError as e:
-       print(f"illegal JSON: {e}")
-
+        updates = json.loads(text)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"Invalid calibration JSON: {exc}") from exc
     if not isinstance(updates, list):
-        print("not a list")
-
+        raise ValueError("Calibration payload must be a list.")
+    for index, entry in enumerate(updates):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid calibration entry {index}: expected an object.")
+        name, value = entry.get("variable_name"), entry.get("value")
+        if not isinstance(name, str) or not name.isidentifier():
+            raise ValueError(f"Invalid variable_name in calibration entry {index}.")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"Invalid numeric value in calibration entry {index}.")
     for entry in updates:
-        name = entry.get("variable_name")
-        value = entry.get("value")
-        if name is None or value is None:
-            print(f"invalid entry: {entry}")
-            continue
-        calibrate(name, value, filename=filename)  
+        calibrate(entry["variable_name"], entry["value"], filename=filename)
 
 
 def _format_defcal_float(value: float) -> str:
@@ -86,6 +98,24 @@ def generate_defcal_from_constraint(constraint_file: str, logical_label: str | N
     )
 
 
+def generate_defcal_for_qubits(constraint_file: str, logical_labels: Optional[list[str]] = None) -> str:
+    from hardware import BackendProfile, apply_constraint_file, generate_multi_qubit_defcal
+
+    data = _load_constraint_file(constraint_file)
+    entries = data.get('qubits', [])
+    if not entries:
+        raise ValueError('Constraint file does not contain any qubits.')
+    labels = [entry['logical_label'] for entry in entries]
+    requested = labels if logical_labels is None else logical_labels
+    missing = set(requested) - set(labels)
+    if missing:
+        raise ValueError('Qubit not found in constraint file: ' + ', '.join(sorted(missing)))
+    indices = {entry['logical_label']: int(entry.get('id', entry['logical_label'].removeprefix('q'))) for entry in entries}
+    profile = BackendProfile('constraint', max(indices.values()) + 1, [], [], {}, {}, {}, {}, {}, {}, {}, {})
+    profile = apply_constraint_file(profile, constraint_file)
+    return generate_multi_qubit_defcal(profile, [indices[label] for label in requested], min_drift_hz=0)
+
+
 def write_defcal_from_constraint(
     constraint_file: str,
     output_file: str,
@@ -98,14 +128,20 @@ def write_defcal_from_constraint(
 
 
 class Calibrate_Agent(object):
-    def __init__(self, llm_choice='', llm_key='',max_trial=3,show=False):
+    def __init__(self, llm_choice='', llm_key='',max_trial=3,show=False,
+                 provider='nebius', base_url=None, llm=None, temp=1):
         self.max_trial=max_trial
         self.show=show
-        self.LLM = LLM_model(llm_choice, llm_key, temp=1)
+        self.LLM = llm
+        self._llm_options = dict(llm_choice=llm_choice, llm_key=llm_key,
+                                 temp=temp, provider=provider, base_url=base_url)
         self.calibrator = Calibrator(self.LLM)
 
 
     def solve_standard(self, description):
+        if self.calibrator.llm is None:
+            self.LLM = LLM_model(**self._llm_options)
+            self.calibrator.llm = self.LLM
         
         trial_num=0
         finally_success=False
@@ -120,8 +156,8 @@ class Calibrate_Agent(object):
                 finally_success=True
                 break
             except Exception as e:
-                print(f'error: e')
-                print(f'retry: trial_num')
+                print(f'error: {e}')
+                print(f'retry: {trial_num}')
             trial_num+=1
 
 

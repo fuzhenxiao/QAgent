@@ -8,10 +8,13 @@ This repository provides the **latest implementation of QAgent**, a multi-agent 
 It corresponds to the paper:  
 **[QAgent: An LLM-based Multi-Agent System for Autonomous OpenQASM Programming](https://arxiv.org/abs/2508.20134)**.  
 
-**Note**: The arXiv paper has not yet been updated to reflect the newest version of the system. The manuscript is under revision, and this repository contains the most up-to-date code and workflow.  
-
-**In progress**: Adding sandbox for Reviewer, because Coders sometimes use unexpected tools.
-
+---
+## Update:
+- **Sandboxed Execution & CLI**: Added an isolated subprocess + AST sandbox (`sandbox.py`), `.env` config, and CLI (`cli.py`).
+- **Multi-Kernel Circuit Stitcher**: Composes DAG workflows into a single verified OpenQASM 3.0 circuit with qubit reuse and classical feed-forward (`stitcher.py`).
+- **Hardware Compilation & Calibration**: Added NISQ transpilation, native noisy fidelity estimation, multi-qubit OpenPulse `defcal` generation (`hardware.py`), and a 15-task benchmark suite (`benchmarks/`).
+- **Local Web UI**: Added a zero-dependency Web UI (`web_ui.py`) for end-to-end runs, QASM export, DAG editing, and simulation histograms.
+- **Archive**: Preserved the original prototype under `history_version/v0.1/`.
 ---
 
 ## Contributions
@@ -68,6 +71,30 @@ Running it will:
   - `demo_report.json` (structured output)  
 
 Both reports contain the full QASM code and calibration details satisfying the user query.  
+
+
+## Web UI
+
+QAgent includes a lightweight local Web UI.
+
+### Launch
+
+```bash
+python3 cli.py ui --port 1145
+```
+
+Open `http://127.0.0.1:1145` in your browser.
+
+### Usage
+
+- Enter `Provider` (e.g., `openrouter`, `openai`, `nebius`), `Model` (e.g., `google/gemini-4-neon`), and `API Key`. Click **Test** to verify connectivity via the `LLM` status indicator.
+
+- Enter the description of your desired circuit
+
+- Click Run
+
+- The generated QASM, DAG, and simulated distribution will be presented.
+
 
 ## First-time setup
 - The Retrieval-Augmented Generation (RAG) step takes about 1–2 minutes during the first run.
